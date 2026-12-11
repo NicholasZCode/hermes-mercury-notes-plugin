@@ -43,6 +43,11 @@ def _make_handler(state: _MockMercuryState):
             self.wfile.write(body)
 
         def _check_auth(self, require_csrf: bool = False) -> bool:
+            auth_hdr = self.headers.get("Authorization", "")
+            if auth_hdr == "Bearer test-api-key-123":
+                return True
+            if auth_hdr == "Basic bmljazpzZWNyZXQ=":  # nick:secret
+                return True
             if state.force_expire_once:
                 state.force_expire_once = False
                 self._send_json(401, {"error": "Session changed"})
@@ -168,6 +173,20 @@ class MercuryClientTests(unittest.TestCase):
         with self.assertRaises(MercuryNotesError) as ctx:
             client.tree()
         self.assertEqual(ctx.exception.status, 401)
+
+    def test_bearer_token_and_basic_auth_modes(self):
+        before_logins = self.state.login_count
+        bearer_client = RemoteMercuryBackend(
+            MercuryConfig(base_url=f"http://127.0.0.1:{self.port}/api/notes", api_key="test-api-key-123", auth_type="bearer")
+        )
+        self.assertEqual(len(bearer_client.tree()["items"]), 2)
+        self.assertEqual(self.state.login_count, before_logins)
+
+        basic_client = RemoteMercuryBackend(
+            MercuryConfig(base_url=f"http://127.0.0.1:{self.port}", username="nick", password="secret", auth_type="basic")
+        )
+        self.assertEqual(len(basic_client.tree()["items"]), 2)
+        self.assertEqual(self.state.login_count, before_logins)
 
 
 if __name__ == "__main__":

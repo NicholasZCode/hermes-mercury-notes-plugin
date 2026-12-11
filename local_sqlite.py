@@ -154,7 +154,7 @@ class LocalSqliteBackend:
             "- **Organize:** Create notebooks, nested folders, and pages. Drag and drop to reorder or move.\n"
             "- **Right-click** any row (or click `···`) to rename, pin, color, duplicate, export (Markdown or ZIP), or move to Trash.\n"
             "- **Ask Hermes:** Your agent can read, search, create, and rich-edit these notes directly.\n"
-            "- **Storage Settings:** Click `⚙` in the sidebar anytime to switch between Local SQLite and a Remote Mercury server.\n"
+            "- **Storage Settings:** Click `⚙` in the sidebar anytime to switch between Local SQLite and an External Cloud endpoint.\n"
         )
         yjs_state = ""
         yjs_vector = "AA=="
@@ -420,4 +420,4 @@ class LocalSqliteBackend:
         return {"enabled": False, "token": None, "url": None, "localOnly": True}
 
     def share_change(self, page_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-        raise self._err("Read-only share links require a Remote Mercury Server (configured in Storage Settings).", status=400)
+        raise self._err("Read-only share links require an External Cloud endpoint (configured in Storage Settings).", status=400)

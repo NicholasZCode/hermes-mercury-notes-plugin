@@ -4,7 +4,7 @@
 
 A OneNote-style rich notes workspace for **Hermes Desktop** (full-page view on the left rail + dockable side pane beside chat) paired with 7 native **Hermes agent tools** (`mercury_notes_*`) so your agent can read, search, create, and rich-edit your notes directly.
 
-Works **out of the box with zero setup** using a private local SQLite database on your machine — or connect it to a self-hosted Mercury server anytime from the in-app **`⚙` Storage Settings** menu.
+Works **out of the box with zero setup** using a private local SQLite database on your machine — or connect it to any cloud / external Notes API endpoint anytime from the in-app **`⚙` Storage & External Connection** menu (supporting **API Key / Bearer Token**, **Session Login**, **HTTP Basic Auth**, or **Trusted Private Network**).
 
 ## Features
 
@@ -13,7 +13,7 @@ Works **out of the box with zero setup** using a private local SQLite database o
 - **OneNote-Style Organization:** Notebooks, nested folders with 6 folder colors, pages, tags, `PINNED`, `RECENT` (with resizable height), drag-and-drop reordering & moving, right-click / `···` row menus (`F2` rename, duplicate, move, export), and Trash with one-click Restore.
 - **Flexible Storage (`⚙` Settings):**
   - **Local SQLite (default):** Zero configuration. Stored privately under `$HERMES_HOME/data/mercury-notes/`.
-  - **Remote Mercury Server (optional):** Sync with a self-hosted Mercury instance (configured in the `⚙` modal or via `MERCURY_NOTES_URL` / `MERCURY_NOTES_USERNAME` / `MERCURY_NOTES_PASSWORD` in `.env`).
+  - **External Connection / Cloud (optional):** Connect any cloud or self-hosted endpoint via API Key / Bearer Token, Session Login (username + password), HTTP Basic Auth, or private tunnel — with one-click **Test Connection** right in the `⚙` modal.
 - **Export, Print & Focus:** Export any page, folder, or notebook as Markdown or a structured `.zip` backup; clean Print / Save as PDF layout; distraction-free Focus mode; Page Comments drawer.
 - **Hermes Agent Tools:** `mercury_notes_tree`, `mercury_notes_search`, `mercury_notes_read`, `mercury_notes_create`, `mercury_notes_edit`, `mercury_notes_update_meta`, `mercury_notes_share`.
 

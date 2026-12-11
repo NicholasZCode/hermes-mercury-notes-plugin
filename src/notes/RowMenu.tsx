@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { NotesApi, ShareInfo, StorageSettings } from '../api-adapter';
+import type { ExternalAuthType, NotesApi, ShareInfo, StorageSettings } from '../api-adapter';
 import { sectionColors, type NoteItem } from './types';
 
 export type RowMenuAction =
@@ -263,9 +263,13 @@ export function StorageSettingsModal({
   const [settings, setSettings] = useState<StorageSettings | null>(null);
   const [mode, setMode] = useState<'auto' | 'local' | 'remote'>('auto');
   const [remoteUrl, setRemoteUrl] = useState('');
+  const [authType, setAuthType] = useState<ExternalAuthType>('auto');
   const [remoteUsername, setRemoteUsername] = useState('');
   const [remotePassword, setRemotePassword] = useState('');
+  const [remoteApiKey, setRemoteApiKey] = useState('');
   const [busy, setBusy] = useState(true);
+  const [testing, setTesting] = useState(false);
+  const [testOk, setTestOk] = useState('');
   const [err, setErr] = useState('');
 
   useEffect(() => {
@@ -277,6 +281,7 @@ export function StorageSettingsModal({
         setSettings(s);
         setMode(s.storageMode);
         setRemoteUrl(s.remoteUrl);
+        setAuthType(s.remoteAuthType || 'auto');
         setRemoteUsername(s.remoteUsername);
         setBusy(false);
       })
@@ -290,25 +295,49 @@ export function StorageSettingsModal({
     };
   }, [api]);
 
+  const handleTest = async () => {
+    setTesting(true);
+    setErr('');
+    setTestOk('');
+    try {
+      const res = await api.testConnection({
+        remoteUrl: remoteUrl.trim(),
+        remoteAuthType: authType,
+        remoteUsername: remoteUsername.trim(),
+        ...(remotePassword ? { remotePassword } : {}),
+        ...(remoteApiKey.trim() ? { remoteApiKey: remoteApiKey.trim() } : {}),
+      });
+      setTestOk(`Connected (${res.itemCount ?? 0} items found).`);
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Connection test failed.');
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setErr('');
+    setTestOk('');
     try {
       const res = await api.saveSettings({
         storageMode: mode,
         remoteUrl: remoteUrl.trim(),
+        remoteAuthType: authType,
         remoteUsername: remoteUsername.trim(),
         ...(remotePassword ? { remotePassword } : {}),
+        ...(remoteApiKey.trim() ? { remoteApiKey: remoteApiKey.trim() } : {}),
       });
       setSettings(res.settings);
       setRemotePassword('');
+      setRemoteApiKey('');
       await onSaved();
       onNotify(
         'success',
         res.settings.activeBackend === 'local_sqlite'
           ? 'Switched to Local SQLite storage.'
-          : 'Connected to Remote Mercury Server.',
+          : 'Connected to External Cloud storage.',
       );
       onClose();
     } catch (error) {
@@ -318,8 +347,11 @@ export function StorageSettingsModal({
     }
   };
 
+  const showApiKey = authType === 'auto' || authType === 'bearer';
+  const showUserPass = authType === 'auto' || authType === 'session' || authType === 'basic';
+
   return (
-    <ActionModal title="Storage & Connection Settings" onClose={onClose}>
+    <ActionModal title="Storage & External Connection" onClose={onClose}>
       {busy && !settings ? (
         <p className="mn-muted">Loading settings…</p>
       ) : (
@@ -327,16 +359,16 @@ export function StorageSettingsModal({
           <div className="mn-settings-status">
             <span>Active backend:</span>
             <strong>
-              {settings?.activeBackend === 'local_sqlite' ? 'Local SQLite (on this machine)' : 'Remote Mercury Server'}
+              {settings?.activeBackend === 'local_sqlite' ? 'Local SQLite (this computer)' : 'External / Cloud Connection'}
             </strong>
           </div>
 
           <div className="mn-mode-choices" role="radiogroup" aria-label="Storage backend">
             {(
               [
-                ['auto', 'Auto', 'Uses Remote Mercury if configured, otherwise Local SQLite'],
-                ['local', 'Local SQLite', 'Zero-setup private database on this computer'],
-                ['remote', 'Remote Mercury Server', 'Sync with your self-hosted Mercury VPS'],
+                ['auto', 'Auto', 'Uses External Connection if configured, otherwise Local SQLite'],
+                ['local', 'Local SQLite', 'Zero-setup private database stored on this computer'],
+                ['remote', 'External Connection (Cloud)', 'Sync with any cloud or self-hosted Notes API endpoint'],
               ] as const
             ).map(([val, title, desc]) => (
               <label key={val} className={`mn-mode-card${mode === val ? ' mn-active' : ''}`}>
@@ -364,39 +396,83 @@ export function StorageSettingsModal({
           {mode !== 'local' && (
             <div className="mn-remote-fields">
               <label className="mn-field-label">
-                <span>Mercury Server URL</span>
+                <span>Endpoint URL</span>
                 <input
                   className="mn-input"
-                  placeholder="https://your-mercury-host"
+                  placeholder="https://notes.example.com"
                   value={remoteUrl}
                   onChange={e => setRemoteUrl(e.target.value)}
                 />
               </label>
+
               <label className="mn-field-label">
-                <span>Username</span>
-                <input
+                <span>Authentication Method</span>
+                <select
                   className="mn-input"
-                  placeholder="username"
-                  value={remoteUsername}
-                  onChange={e => setRemoteUsername(e.target.value)}
-                />
+                  value={authType}
+                  onChange={e => setAuthType(e.target.value as ExternalAuthType)}
+                >
+                  <option value="auto">Auto (API Key if provided, else Session Login)</option>
+                  <option value="bearer">API Key / Bearer Token</option>
+                  <option value="session">Session Login (Username + Password)</option>
+                  <option value="basic">HTTP Basic Auth (Username + Password)</option>
+                  <option value="none">None (Trusted Private Network / Tunnel)</option>
+                </select>
               </label>
-              <label className="mn-field-label">
-                <span>Password {settings?.hasRemotePassword ? '(saved — leave blank to keep)' : ''}</span>
-                <input
-                  className="mn-input"
-                  type="password"
-                  placeholder={settings?.hasRemotePassword ? '••••••••' : 'password'}
-                  value={remotePassword}
-                  onChange={e => setRemotePassword(e.target.value)}
-                />
-              </label>
+
+              {showApiKey && (
+                <label className="mn-field-label">
+                  <span>API Key / Bearer Token {settings?.hasRemoteApiKey ? '(saved — leave blank to keep)' : ''}</span>
+                  <input
+                    className="mn-input"
+                    type="password"
+                    placeholder={settings?.hasRemoteApiKey ? '••••••••••••' : 'sk-... or bearer token'}
+                    value={remoteApiKey}
+                    onChange={e => setRemoteApiKey(e.target.value)}
+                  />
+                </label>
+              )}
+
+              {showUserPass && (
+                <>
+                  <label className="mn-field-label">
+                    <span>Username</span>
+                    <input
+                      className="mn-input"
+                      placeholder="username"
+                      value={remoteUsername}
+                      onChange={e => setRemoteUsername(e.target.value)}
+                    />
+                  </label>
+                  <label className="mn-field-label">
+                    <span>Password {settings?.hasRemotePassword ? '(saved — leave blank to keep)' : ''}</span>
+                    <input
+                      className="mn-input"
+                      type="password"
+                      placeholder={settings?.hasRemotePassword ? '••••••••' : 'password'}
+                      value={remotePassword}
+                      onChange={e => setRemotePassword(e.target.value)}
+                    />
+                  </label>
+                </>
+              )}
             </div>
           )}
 
           {err && <p className="mn-error-text">{err}</p>}
+          {testOk && <p style={{ fontSize: '12.5px', color: '#34d399', margin: 0 }}>{testOk}</p>}
 
           <div className="mn-modal-actions">
+            {mode !== 'local' && (
+              <button
+                type="button"
+                className="mn-tb-btn"
+                disabled={busy || testing || !remoteUrl.trim()}
+                onClick={() => void handleTest()}
+              >
+                {testing ? 'Testing…' : 'Test Connection'}
+              </button>
+            )}
             <button type="button" className="mn-tb-btn" onClick={onClose}>
               Cancel
             </button>

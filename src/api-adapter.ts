@@ -28,13 +28,17 @@ export interface ShareInfo {
   localOnly?: boolean;
 }
 
+export type ExternalAuthType = 'auto' | 'bearer' | 'session' | 'basic' | 'none';
+
 export interface StorageSettings {
   storageMode: 'auto' | 'local' | 'remote';
   activeBackend: 'local_sqlite' | 'remote_mercury';
   localDataDir: string;
   remoteUrl: string;
+  remoteAuthType: ExternalAuthType;
   remoteUsername: string;
   hasRemotePassword: boolean;
+  hasRemoteApiKey: boolean;
   envConfigured: boolean;
 }
 
@@ -62,10 +66,22 @@ export class NotesApi {
   saveSettings(payload: {
     storageMode: 'auto' | 'local' | 'remote';
     remoteUrl?: string;
+    remoteAuthType?: ExternalAuthType;
     remoteUsername?: string;
     remotePassword?: string;
+    remoteApiKey?: string;
   }): Promise<{ settings: StorageSettings; status: NotesStatus }> {
     return this.call('/settings', { method: 'POST', body: payload });
+  }
+
+  testConnection(payload: {
+    remoteUrl: string;
+    remoteAuthType: ExternalAuthType;
+    remoteUsername?: string;
+    remotePassword?: string;
+    remoteApiKey?: string;
+  }): Promise<NotesStatus> {
+    return this.call('/settings/test', { method: 'POST', body: payload });
   }
 
   tree(): Promise<NotesTree> {

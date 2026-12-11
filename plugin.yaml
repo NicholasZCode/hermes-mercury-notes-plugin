@@ -4,10 +4,10 @@ version: "0.1.0"
 manifest_version: 2
 description: >-
   OneNote-style rich notes workspace for Hermes Desktop (full page on the left rail + dockable
-  side pane beside chat) synced directly to your Mercury server, with full TipTap + Yjs rich
-  editing (font sizes, colors, multicolor highlights, tables, checklists, collapsible toggles,
-  outline header folding, inline images, offline IndexedDB recovery) and native Hermes agent
-  tools for reading, searching, creating, and rich-editing your notes live.
+  side pane beside chat) with zero-setup Local SQLite storage or External Cloud sync, full
+  TipTap + Yjs rich editing (font sizes, colors, multicolor highlights, tables, checklists,
+  collapsible toggles, outline header folding, inline images, offline IndexedDB recovery), and
+  native Hermes agent tools for reading, searching, creating, and rich-editing your notes live.
 author: NicholasZCode
 license: MIT
 requires_hermes: ">=0.23.6"
@@ -23,14 +23,22 @@ provides_tools:
 provides_hooks: []
 optional_env:
   - name: MERCURY_NOTES_URL
-    description: "Optional base URL of a self-hosted Mercury server (leave empty to use Local SQLite storage)"
-    prompt: "Mercury server URL"
+    description: "Optional external cloud endpoint URL (leave empty to use Local SQLite storage)"
+    prompt: "External cloud endpoint URL"
     password: false
+  - name: MERCURY_NOTES_AUTH_TYPE
+    description: "Optional external auth method: auto | bearer | session | basic | none"
+    prompt: "Auth method (auto, bearer, session, basic, none)"
+    password: false
+  - name: MERCURY_NOTES_API_KEY
+    description: "Optional API key / Bearer token for external cloud endpoints"
+    prompt: "API key / Bearer token"
+    password: true
   - name: MERCURY_NOTES_USERNAME
-    description: "Mercury account username for Notes sync"
-    prompt: "Mercury username"
+    description: "Optional username for Session or HTTP Basic external endpoints"
+    prompt: "Username"
     password: false
   - name: MERCURY_NOTES_PASSWORD
-    description: "Mercury account password for Notes sync"
-    prompt: "Mercury password"
+    description: "Optional password for Session or HTTP Basic external endpoints"
+    prompt: "Password"
     password: true

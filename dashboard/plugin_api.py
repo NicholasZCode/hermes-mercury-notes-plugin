@@ -40,6 +40,7 @@ MercuryNotesError = _client_mod.MercuryNotesError
 get_backend = _client_mod.get_backend
 get_settings = _client_mod.get_settings
 update_settings = _client_mod.update_settings
+test_external_connection = _client_mod.test_external_connection
 
 router = APIRouter()
 
@@ -65,6 +66,12 @@ def notes_get_settings() -> dict[str, Any]:
 async def notes_update_settings(request: Request) -> dict[str, Any]:
     body = await request.json()
     return _run(update_settings, body)
+
+
+@router.post("/settings/test")
+async def notes_test_settings(request: Request) -> dict[str, Any]:
+    body = await request.json()
+    return _run(test_external_connection, body)
 
 
 @router.get("/tree")

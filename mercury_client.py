@@ -7,6 +7,7 @@ on the local Hermes backend — never exposed to the Desktop renderer or LLM.
 
 from __future__ import annotations
 
+import base64
 import http.cookiejar
 import importlib.util
 import json
@@ -77,13 +78,31 @@ class MercuryNotesError(Exception):
 @dataclass(frozen=True)
 class MercuryConfig:
     base_url: str
-    username: str
-    password: str
+    username: str = ""
+    password: str = ""
+    api_key: str = ""
+    auth_type: str = "auto"  # auto | session | bearer | basic | none
     timeout_s: float = 20.0
 
     @property
+    def effective_auth_type(self) -> str:
+        at = (self.auth_type or "auto").strip().lower()
+        if at in ("session", "bearer", "basic", "none"):
+            return at
+        if self.api_key:
+            return "bearer"
+        return "session"
+
+    @property
     def configured(self) -> bool:
-        return bool(self.base_url and self.username and self.password)
+        if not self.base_url:
+            return False
+        at = self.effective_auth_type
+        if at == "none":
+            return True
+        if at == "bearer":
+            return bool(self.api_key)
+        return bool(self.username and self.password)
 
 
 def _read_dotenv_fallback() -> dict[str, str]:
@@ -136,12 +155,23 @@ def load_config() -> MercuryConfig:
     base_url = get("MERCURY_NOTES_URL", "remoteUrl").rstrip("/")
     username = get("MERCURY_NOTES_USERNAME", "remoteUsername")
     password = get("MERCURY_NOTES_PASSWORD", "remotePassword")
+    api_key = get("MERCURY_NOTES_API_KEY", "remoteApiKey")
+    auth_type = get("MERCURY_NOTES_AUTH_TYPE", "remoteAuthType", "auto").lower()
+    if auth_type not in ("auto", "session", "bearer", "basic", "none"):
+        auth_type = "auto"
     timeout_raw = (os.environ.get("MERCURY_NOTES_TIMEOUT") or dotenv.get("MERCURY_NOTES_TIMEOUT") or "20").strip()
     try:
         timeout_s = max(3.0, min(120.0, float(timeout_raw)))
     except ValueError:
         timeout_s = 20.0
-    return MercuryConfig(base_url=base_url, username=username, password=password, timeout_s=timeout_s)
+    return MercuryConfig(
+        base_url=base_url,
+        username=username,
+        password=password,
+        api_key=api_key,
+        auth_type=auth_type,
+        timeout_s=timeout_s,
+    )
 
 
 class NotesBackend(Protocol):
@@ -185,22 +215,20 @@ class RemoteMercuryBackend:
     def _config(self) -> MercuryConfig:
         cfg = self._explicit_config or load_config()
         if not cfg.configured:
-            missing = [
-                name
-                for name, val in (
-                    ("MERCURY_NOTES_URL", cfg.base_url),
-                    ("MERCURY_NOTES_USERNAME", cfg.username),
-                    ("MERCURY_NOTES_PASSWORD", cfg.password),
-                )
-                if not val
-            ]
             raise MercuryNotesError(
-                f"Mercury Notes is not configured yet. Set {', '.join(missing)} in your Hermes .env file.",
+                "External connection is not configured yet. Open ⚙ Storage Settings to configure an endpoint or switch to Local SQLite.",
                 status=503,
             )
         if not cfg.base_url.startswith(("https://", "http://")):
-            raise MercuryNotesError("MERCURY_NOTES_URL must start with https:// or http://", status=400)
+            raise MercuryNotesError("Endpoint URL must start with https:// or http://", status=400)
         return cfg
+
+    @staticmethod
+    def _build_url(base_url: str, path: str) -> str:
+        # Allow endpoints rooted at either https://host or https://host/custom/api/notes
+        if base_url.endswith("/api/notes") and path.startswith("/api/notes/"):
+            return f"{base_url}{path[len('/api/notes'):]}"
+        return f"{base_url}{path}"
 
     def _reset_session(self) -> None:
         self._cookies.clear()
@@ -267,23 +295,32 @@ class RemoteMercuryBackend:
     ) -> tuple[bytes, dict[str, str]]:
         with self._lock:
             cfg = self._config()
-            if self._active_base_url != cfg.base_url or not self._csrf_token:
+            auth_mode = cfg.effective_auth_type
+            if auth_mode == "session" and (self._active_base_url != cfg.base_url or not self._csrf_token):
                 self._login(cfg)
 
             last_exc: MercuryNotesError | None = None
-            for attempt in range(2):
+            attempts = 2 if auth_mode == "session" else 1
+            for attempt in range(attempts):
                 headers = {"Accept": accept}
+                if auth_mode == "bearer":
+                    headers["Authorization"] = f"Bearer {cfg.api_key}"
+                elif auth_mode == "basic":
+                    token = base64.b64encode(f"{cfg.username}:{cfg.password}".encode("utf-8")).decode("ascii")
+                    headers["Authorization"] = f"Basic {token}"
+
                 data: bytes | None = None
                 if method.upper() != "GET":
-                    headers["X-CSRF-Token"] = self._csrf_token
+                    if auth_mode == "session":
+                        headers["X-CSRF-Token"] = self._csrf_token
                     headers["Content-Type"] = "application/json"
                     headers["Origin"] = self._origin(cfg.base_url)
                     data = json.dumps(payload if payload is not None else {}).encode("utf-8")
-                elif self._csrf_token:
+                elif auth_mode == "session" and self._csrf_token:
                     headers["X-CSRF-Token"] = self._csrf_token
 
                 req = urllib.request.Request(
-                    f"{cfg.base_url}{path}",
+                    self._build_url(cfg.base_url, path),
                     data=data,
                     method=method.upper(),
                     headers=headers,
@@ -292,13 +329,12 @@ class RemoteMercuryBackend:
                     with self._opener.open(req, timeout=cfg.timeout_s) as resp:
                         raw = resp.read(self.MAX_RESPONSE_BYTES + 1)
                         if len(raw) > self.MAX_RESPONSE_BYTES:
-                            raise MercuryNotesError("Mercury response exceeded size limit.", status=413)
+                            raise MercuryNotesError("Server response exceeded size limit.", status=413)
                         resp_headers = {k.lower(): v for k, v in resp.headers.items()}
                         return raw, resp_headers
                 except urllib.error.HTTPError as exc:
                     detail = self._parse_error_body(exc)
-                    # Session expired or CSRF rotated: re-login once and retry.
-                    if exc.code in (401, 403) and attempt == 0 and (
+                    if auth_mode == "session" and exc.code in (401, 403) and attempt == 0 and (
                         exc.code == 401 or "forbidden" in detail.lower() or "session" in detail.lower()
                     ):
                         self._login(cfg)
@@ -307,10 +343,10 @@ class RemoteMercuryBackend:
                     raise MercuryNotesError(detail, status=exc.code) from exc
                 except urllib.error.URLError as exc:
                     raise MercuryNotesError(
-                        f"Cannot reach Mercury server at {cfg.base_url}: {exc.reason}",
+                        f"Cannot reach server at {cfg.base_url}: {exc.reason}",
                         status=502,
                     ) from exc
-            raise last_exc or MercuryNotesError("Mercury request failed after re-authentication.", status=502)
+            raise last_exc or MercuryNotesError("Request failed after re-authentication.", status=502)
 
     def _request_json(
         self,
@@ -456,20 +492,41 @@ def get_settings() -> dict[str, Any]:
     dotenv = _read_dotenv_fallback()
     mode, active = _resolve_storage_mode()
     cfg = load_config()
-    env_configured = bool(
-        (os.environ.get("MERCURY_NOTES_URL") or dotenv.get("MERCURY_NOTES_URL"))
-        and (os.environ.get("MERCURY_NOTES_USERNAME") or dotenv.get("MERCURY_NOTES_USERNAME"))
-        and (os.environ.get("MERCURY_NOTES_PASSWORD") or dotenv.get("MERCURY_NOTES_PASSWORD"))
-    )
+    env_configured = bool(os.environ.get("MERCURY_NOTES_URL") or dotenv.get("MERCURY_NOTES_URL"))
     return {
         "storageMode": mode,
         "activeBackend": active,
         "localDataDir": str(get_data_dir()),
         "remoteUrl": str(saved.get("remoteUrl") or cfg.base_url or ""),
+        "remoteAuthType": str(saved.get("remoteAuthType") or cfg.auth_type or "auto"),
         "remoteUsername": str(saved.get("remoteUsername") or cfg.username or ""),
         "hasRemotePassword": bool(saved.get("remotePassword") or cfg.password),
+        "hasRemoteApiKey": bool(saved.get("remoteApiKey") or cfg.api_key),
         "envConfigured": env_configured,
     }
+
+
+def test_external_connection(payload: dict[str, Any]) -> dict[str, Any]:
+    """Probe an external endpoint without overwriting saved settings."""
+    current = load_config()
+    url = str(payload.get("remoteUrl") or current.base_url or "").strip().rstrip("/")
+    auth_type = str(payload.get("remoteAuthType") or current.auth_type or "auto").strip().lower()
+    username = str(payload.get("remoteUsername") if "remoteUsername" in payload else current.username).strip()
+    password = str(payload.get("remotePassword") or "") or current.password
+    api_key = str(payload.get("remoteApiKey") or "") or current.api_key
+    probe_cfg = MercuryConfig(
+        base_url=url,
+        username=username,
+        password=password,
+        api_key=api_key,
+        auth_type=auth_type if auth_type in ("auto", "session", "bearer", "basic", "none") else "auto",
+        timeout_s=10.0,
+    )
+    probe = RemoteMercuryBackend(config=probe_cfg)
+    st = probe.status()
+    if not st.get("connected"):
+        raise MercuryNotesError(str(st.get("error") or "Connection test failed."), status=int(st.get("status") or 400))
+    return st
 
 
 def update_settings(payload: dict[str, Any]) -> dict[str, Any]:
@@ -480,16 +537,23 @@ def update_settings(payload: dict[str, Any]) -> dict[str, Any]:
     saved["storageMode"] = mode
     if "remoteUrl" in payload:
         saved["remoteUrl"] = str(payload["remoteUrl"] or "").strip().rstrip("/")
+    if "remoteAuthType" in payload:
+        at = str(payload["remoteAuthType"] or "auto").strip().lower()
+        if at in ("auto", "session", "bearer", "basic", "none"):
+            saved["remoteAuthType"] = at
     if "remoteUsername" in payload:
         saved["remoteUsername"] = str(payload["remoteUsername"] or "").strip()
     if "remotePassword" in payload:
         pw = str(payload["remotePassword"] or "")
         if pw:
             saved["remotePassword"] = pw
+    if "remoteApiKey" in payload:
+        ak = str(payload["remoteApiKey"] or "").strip()
+        if ak:
+            saved["remoteApiKey"] = ak
     if payload.get("clearRemoteCredentials"):
-        saved.pop("remoteUrl", None)
-        saved.pop("remoteUsername", None)
-        saved.pop("remotePassword", None)
+        for k in ("remoteUrl", "remoteAuthType", "remoteUsername", "remotePassword", "remoteApiKey"):
+            saved.pop(k, None)
     _write_settings_file(saved)
     reset_backends()
     return {"settings": get_settings(), "status": get_backend().status()}

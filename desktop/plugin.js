@@ -36,6 +36,9 @@ var NotesApi = class {
   saveSettings(payload) {
     return this.call("/settings", { method: "POST", body: payload });
   }
+  testConnection(payload) {
+    return this.call("/settings/test", { method: "POST", body: payload });
+  }
   tree() {
     return this.call("/tree");
   }
@@ -38772,7 +38775,7 @@ import { useEffect as useEffect3, useLayoutEffect, useRef as useRef3, useState a
 var sectionColors = ["blue", "green", "purple", "orange", "pink", "gray"];
 
 // src/notes/RowMenu.tsx
-import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
+import { Fragment as Fragment4, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
 function RowContextMenu({
   title,
   meta,
@@ -38966,9 +38969,13 @@ function StorageSettingsModal({
   const [settings, setSettings] = useState4(null);
   const [mode, setMode] = useState4("auto");
   const [remoteUrl, setRemoteUrl] = useState4("");
+  const [authType, setAuthType] = useState4("auto");
   const [remoteUsername, setRemoteUsername] = useState4("");
   const [remotePassword, setRemotePassword] = useState4("");
+  const [remoteApiKey, setRemoteApiKey] = useState4("");
   const [busy, setBusy] = useState4(true);
+  const [testing, setTesting] = useState4(false);
+  const [testOk, setTestOk] = useState4("");
   const [err, setErr] = useState4("");
   useEffect3(() => {
     let alive = true;
@@ -38977,6 +38984,7 @@ function StorageSettingsModal({
       setSettings(s);
       setMode(s.storageMode);
       setRemoteUrl(s.remoteUrl);
+      setAuthType(s.remoteAuthType || "auto");
       setRemoteUsername(s.remoteUsername);
       setBusy(false);
     }).catch((e) => {
@@ -38988,23 +38996,46 @@ function StorageSettingsModal({
       alive = false;
     };
   }, [api]);
+  const handleTest = async () => {
+    setTesting(true);
+    setErr("");
+    setTestOk("");
+    try {
+      const res = await api.testConnection({
+        remoteUrl: remoteUrl.trim(),
+        remoteAuthType: authType,
+        remoteUsername: remoteUsername.trim(),
+        ...remotePassword ? { remotePassword } : {},
+        ...remoteApiKey.trim() ? { remoteApiKey: remoteApiKey.trim() } : {}
+      });
+      setTestOk(`Connected (${res.itemCount ?? 0} items found).`);
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "Connection test failed.");
+    } finally {
+      setTesting(false);
+    }
+  };
   const handleSave = async (e) => {
     e.preventDefault();
     setBusy(true);
     setErr("");
+    setTestOk("");
     try {
       const res = await api.saveSettings({
         storageMode: mode,
         remoteUrl: remoteUrl.trim(),
+        remoteAuthType: authType,
         remoteUsername: remoteUsername.trim(),
-        ...remotePassword ? { remotePassword } : {}
+        ...remotePassword ? { remotePassword } : {},
+        ...remoteApiKey.trim() ? { remoteApiKey: remoteApiKey.trim() } : {}
       });
       setSettings(res.settings);
       setRemotePassword("");
+      setRemoteApiKey("");
       await onSaved();
       onNotify(
         "success",
-        res.settings.activeBackend === "local_sqlite" ? "Switched to Local SQLite storage." : "Connected to Remote Mercury Server."
+        res.settings.activeBackend === "local_sqlite" ? "Switched to Local SQLite storage." : "Connected to External Cloud storage."
       );
       onClose();
     } catch (error) {
@@ -39013,15 +39044,17 @@ function StorageSettingsModal({
       setBusy(false);
     }
   };
-  return /* @__PURE__ */ jsx4(ActionModal, { title: "Storage & Connection Settings", onClose, children: busy && !settings ? /* @__PURE__ */ jsx4("p", { className: "mn-muted", children: "Loading settings\u2026" }) : /* @__PURE__ */ jsxs4("form", { onSubmit: (e) => void handleSave(e), className: "mn-settings-form", children: [
+  const showApiKey = authType === "auto" || authType === "bearer";
+  const showUserPass = authType === "auto" || authType === "session" || authType === "basic";
+  return /* @__PURE__ */ jsx4(ActionModal, { title: "Storage & External Connection", onClose, children: busy && !settings ? /* @__PURE__ */ jsx4("p", { className: "mn-muted", children: "Loading settings\u2026" }) : /* @__PURE__ */ jsxs4("form", { onSubmit: (e) => void handleSave(e), className: "mn-settings-form", children: [
     /* @__PURE__ */ jsxs4("div", { className: "mn-settings-status", children: [
       /* @__PURE__ */ jsx4("span", { children: "Active backend:" }),
-      /* @__PURE__ */ jsx4("strong", { children: settings?.activeBackend === "local_sqlite" ? "Local SQLite (on this machine)" : "Remote Mercury Server" })
+      /* @__PURE__ */ jsx4("strong", { children: settings?.activeBackend === "local_sqlite" ? "Local SQLite (this computer)" : "External / Cloud Connection" })
     ] }),
     /* @__PURE__ */ jsx4("div", { className: "mn-mode-choices", role: "radiogroup", "aria-label": "Storage backend", children: [
-      ["auto", "Auto", "Uses Remote Mercury if configured, otherwise Local SQLite"],
-      ["local", "Local SQLite", "Zero-setup private database on this computer"],
-      ["remote", "Remote Mercury Server", "Sync with your self-hosted Mercury VPS"]
+      ["auto", "Auto", "Uses External Connection if configured, otherwise Local SQLite"],
+      ["local", "Local SQLite", "Zero-setup private database stored on this computer"],
+      ["remote", "External Connection (Cloud)", "Sync with any cloud or self-hosted Notes API endpoint"]
     ].map(([val, title, desc]) => /* @__PURE__ */ jsxs4("label", { className: `mn-mode-card${mode === val ? " mn-active" : ""}`, children: [
       /* @__PURE__ */ jsx4(
         "input",
@@ -39044,48 +39077,95 @@ function StorageSettingsModal({
     ] }),
     mode !== "local" && /* @__PURE__ */ jsxs4("div", { className: "mn-remote-fields", children: [
       /* @__PURE__ */ jsxs4("label", { className: "mn-field-label", children: [
-        /* @__PURE__ */ jsx4("span", { children: "Mercury Server URL" }),
+        /* @__PURE__ */ jsx4("span", { children: "Endpoint URL" }),
         /* @__PURE__ */ jsx4(
           "input",
           {
             className: "mn-input",
-            placeholder: "https://your-mercury-host",
+            placeholder: "https://notes.example.com",
             value: remoteUrl,
             onChange: (e) => setRemoteUrl(e.target.value)
           }
         )
       ] }),
       /* @__PURE__ */ jsxs4("label", { className: "mn-field-label", children: [
-        /* @__PURE__ */ jsx4("span", { children: "Username" }),
-        /* @__PURE__ */ jsx4(
-          "input",
+        /* @__PURE__ */ jsx4("span", { children: "Authentication Method" }),
+        /* @__PURE__ */ jsxs4(
+          "select",
           {
             className: "mn-input",
-            placeholder: "username",
-            value: remoteUsername,
-            onChange: (e) => setRemoteUsername(e.target.value)
+            value: authType,
+            onChange: (e) => setAuthType(e.target.value),
+            children: [
+              /* @__PURE__ */ jsx4("option", { value: "auto", children: "Auto (API Key if provided, else Session Login)" }),
+              /* @__PURE__ */ jsx4("option", { value: "bearer", children: "API Key / Bearer Token" }),
+              /* @__PURE__ */ jsx4("option", { value: "session", children: "Session Login (Username + Password)" }),
+              /* @__PURE__ */ jsx4("option", { value: "basic", children: "HTTP Basic Auth (Username + Password)" }),
+              /* @__PURE__ */ jsx4("option", { value: "none", children: "None (Trusted Private Network / Tunnel)" })
+            ]
           }
         )
       ] }),
-      /* @__PURE__ */ jsxs4("label", { className: "mn-field-label", children: [
+      showApiKey && /* @__PURE__ */ jsxs4("label", { className: "mn-field-label", children: [
         /* @__PURE__ */ jsxs4("span", { children: [
-          "Password ",
-          settings?.hasRemotePassword ? "(saved \u2014 leave blank to keep)" : ""
+          "API Key / Bearer Token ",
+          settings?.hasRemoteApiKey ? "(saved \u2014 leave blank to keep)" : ""
         ] }),
         /* @__PURE__ */ jsx4(
           "input",
           {
             className: "mn-input",
             type: "password",
-            placeholder: settings?.hasRemotePassword ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "password",
-            value: remotePassword,
-            onChange: (e) => setRemotePassword(e.target.value)
+            placeholder: settings?.hasRemoteApiKey ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "sk-... or bearer token",
+            value: remoteApiKey,
+            onChange: (e) => setRemoteApiKey(e.target.value)
           }
         )
+      ] }),
+      showUserPass && /* @__PURE__ */ jsxs4(Fragment4, { children: [
+        /* @__PURE__ */ jsxs4("label", { className: "mn-field-label", children: [
+          /* @__PURE__ */ jsx4("span", { children: "Username" }),
+          /* @__PURE__ */ jsx4(
+            "input",
+            {
+              className: "mn-input",
+              placeholder: "username",
+              value: remoteUsername,
+              onChange: (e) => setRemoteUsername(e.target.value)
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxs4("label", { className: "mn-field-label", children: [
+          /* @__PURE__ */ jsxs4("span", { children: [
+            "Password ",
+            settings?.hasRemotePassword ? "(saved \u2014 leave blank to keep)" : ""
+          ] }),
+          /* @__PURE__ */ jsx4(
+            "input",
+            {
+              className: "mn-input",
+              type: "password",
+              placeholder: settings?.hasRemotePassword ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "password",
+              value: remotePassword,
+              onChange: (e) => setRemotePassword(e.target.value)
+            }
+          )
+        ] })
       ] })
     ] }),
     err && /* @__PURE__ */ jsx4("p", { className: "mn-error-text", children: err }),
+    testOk && /* @__PURE__ */ jsx4("p", { style: { fontSize: "12.5px", color: "#34d399", margin: 0 }, children: testOk }),
     /* @__PURE__ */ jsxs4("div", { className: "mn-modal-actions", children: [
+      mode !== "local" && /* @__PURE__ */ jsx4(
+        "button",
+        {
+          type: "button",
+          className: "mn-tb-btn",
+          disabled: busy || testing || !remoteUrl.trim(),
+          onClick: () => void handleTest(),
+          children: testing ? "Testing\u2026" : "Test Connection"
+        }
+      ),
       /* @__PURE__ */ jsx4("button", { type: "button", className: "mn-tb-btn", onClick: onClose, children: "Cancel" }),
       /* @__PURE__ */ jsx4("button", { type: "submit", className: "mn-tb-accent", disabled: busy, children: busy ? "Saving\u2026" : "Save & Reconnect" })
     ] })
@@ -39094,7 +39174,7 @@ function StorageSettingsModal({
 
 // src/notes/sheet-width.tsx
 import { useState as useState5 } from "react";
-import { Fragment as Fragment4, jsx as jsx5 } from "react/jsx-runtime";
+import { Fragment as Fragment5, jsx as jsx5 } from "react/jsx-runtime";
 var KEY = "mercury-notes.space.sheet";
 var SHEET_DEFAULT = 740;
 var SHEET_MIN = 460;
@@ -39159,7 +39239,7 @@ function useSheetWidth() {
   return {
     width: live ?? width,
     resizing: live !== null,
-    edges: /* @__PURE__ */ jsx5(Fragment4, { children: [-1, 1].map((sign) => /* @__PURE__ */ jsx5("div", { className: "mn-sheet-edge", title: "Drag to resize page (double-click to reset)", ...edgeProps(sign), children: /* @__PURE__ */ jsx5("span", { "aria-hidden": "true" }) }, sign)) })
+    edges: /* @__PURE__ */ jsx5(Fragment5, { children: [-1, 1].map((sign) => /* @__PURE__ */ jsx5("div", { className: "mn-sheet-edge", title: "Drag to resize page (double-click to reset)", ...edgeProps(sign), children: /* @__PURE__ */ jsx5("span", { "aria-hidden": "true" }) }, sign)) })
   };
 }
 
@@ -39356,7 +39436,7 @@ ${body}
 }
 
 // src/notes/NotesWorkspace.tsx
-import { Fragment as Fragment5, jsx as jsx6, jsxs as jsxs5 } from "react/jsx-runtime";
+import { Fragment as Fragment6, jsx as jsx6, jsxs as jsxs5 } from "react/jsx-runtime";
 var MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024;
 var EXPANDED_KEY = "mercury-notes.expanded.v1";
 var SIDEBAR_WIDTH_KEY = "mercury-notes.sidebar.width";
@@ -40114,7 +40194,7 @@ MERCURY_NOTES_PASSWORD=your-password` })
                 onClick: () => setTrashView(false),
                 children: "\u2190"
               }
-            ) : /* @__PURE__ */ jsxs5(Fragment5, { children: [
+            ) : /* @__PURE__ */ jsxs5(Fragment6, { children: [
               /* @__PURE__ */ jsx6(
                 "button",
                 {
@@ -40208,7 +40288,7 @@ MERCURY_NOTES_PASSWORD=your-password` })
               ]
             },
             it.id
-          )) : /* @__PURE__ */ jsx6(Fragment5, { children: sectionOrder.map((secId) => {
+          )) : /* @__PURE__ */ jsx6(Fragment6, { children: sectionOrder.map((secId) => {
             const isOpen = sectionOpen[secId];
             const label = secId === "recent" ? "RECENT" : secId === "pinned" ? "PINNED" : "NOTEBOOKS";
             const count2 = secId === "recent" ? recentPages.length : secId === "pinned" ? pinnedPages.length : visibleItems.filter((i) => i.kind === "notebook").length;
@@ -40258,7 +40338,7 @@ MERCURY_NOTES_PASSWORD=your-password` })
                       ]
                     }
                   ),
-                  isOpen && secId === "recent" && /* @__PURE__ */ jsxs5(Fragment5, { children: [
+                  isOpen && secId === "recent" && /* @__PURE__ */ jsxs5(Fragment6, { children: [
                     /* @__PURE__ */ jsx6("div", { className: "mn-recent-scroll", style: { maxHeight: `${recentHeight}px` }, children: recentPages.length === 0 ? /* @__PURE__ */ jsx6("p", { className: "mn-muted", style: { padding: "4px 10px" }, children: "No recent pages" }) : recentPages.map((p) => /* @__PURE__ */ jsxs5(
                       "div",
                       {
