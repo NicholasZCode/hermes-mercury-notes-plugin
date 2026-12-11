@@ -38960,6 +38960,13 @@ function ShareLinkModal({
     ] }) : /* @__PURE__ */ jsx4("div", { className: "mn-modal-actions", children: /* @__PURE__ */ jsx4("button", { type: "button", className: "mn-tb-accent", disabled: busy, onClick: () => void toggleShare(true), children: "Create read-only link" }) })
   ] });
 }
+var AUTH_OPTIONS = [
+  { value: "auto", label: "Auto (API Key if provided, else Session Login)" },
+  { value: "bearer", label: "API Key / Bearer Token" },
+  { value: "session", label: "Session Login (Username + Password)" },
+  { value: "basic", label: "HTTP Basic Auth (Username + Password)" },
+  { value: "none", label: "None (Trusted Private Network / Tunnel)" }
+];
 function StorageSettingsModal({
   api,
   onClose,
@@ -38974,6 +38981,7 @@ function StorageSettingsModal({
   const [remotePassword, setRemotePassword] = useState4("");
   const [remoteApiKey, setRemoteApiKey] = useState4("");
   const [busy, setBusy] = useState4(true);
+  const [authMenuOpen, setAuthMenuOpen] = useState4(false);
   const [testing, setTesting] = useState4(false);
   const [testOk, setTestOk] = useState4("");
   const [err, setErr] = useState4("");
@@ -39088,23 +39096,42 @@ function StorageSettingsModal({
           }
         )
       ] }),
-      /* @__PURE__ */ jsxs4("label", { className: "mn-field-label", children: [
+      /* @__PURE__ */ jsxs4("div", { className: "mn-field-label", children: [
         /* @__PURE__ */ jsx4("span", { children: "Authentication Method" }),
-        /* @__PURE__ */ jsxs4(
-          "select",
-          {
-            className: "mn-input",
-            value: authType,
-            onChange: (e) => setAuthType(e.target.value),
-            children: [
-              /* @__PURE__ */ jsx4("option", { value: "auto", children: "Auto (API Key if provided, else Session Login)" }),
-              /* @__PURE__ */ jsx4("option", { value: "bearer", children: "API Key / Bearer Token" }),
-              /* @__PURE__ */ jsx4("option", { value: "session", children: "Session Login (Username + Password)" }),
-              /* @__PURE__ */ jsx4("option", { value: "basic", children: "HTTP Basic Auth (Username + Password)" }),
-              /* @__PURE__ */ jsx4("option", { value: "none", children: "None (Trusted Private Network / Tunnel)" })
-            ]
-          }
-        )
+        /* @__PURE__ */ jsxs4("div", { className: "mn-custom-select", children: [
+          /* @__PURE__ */ jsxs4(
+            "button",
+            {
+              type: "button",
+              className: "mn-input mn-select-trigger",
+              "aria-haspopup": "listbox",
+              "aria-expanded": authMenuOpen,
+              onClick: () => setAuthMenuOpen((o) => !o),
+              children: [
+                /* @__PURE__ */ jsx4("span", { children: AUTH_OPTIONS.find((o) => o.value === authType)?.label }),
+                /* @__PURE__ */ jsx4("span", { className: "mn-picker-caret", children: authMenuOpen ? "\u25B4" : "\u25BE" })
+              ]
+            }
+          ),
+          authMenuOpen && /* @__PURE__ */ jsx4("div", { className: "mn-select-popover", role: "listbox", children: AUTH_OPTIONS.map((opt) => /* @__PURE__ */ jsxs4(
+            "button",
+            {
+              type: "button",
+              role: "option",
+              "aria-selected": opt.value === authType,
+              className: `mn-select-option${opt.value === authType ? " mn-active" : ""}`,
+              onClick: () => {
+                setAuthType(opt.value);
+                setAuthMenuOpen(false);
+              },
+              children: [
+                /* @__PURE__ */ jsx4("span", { children: opt.label }),
+                opt.value === authType && /* @__PURE__ */ jsx4("span", { children: "\u2713" })
+              ]
+            },
+            opt.value
+          )) })
+        ] })
       ] }),
       showApiKey && /* @__PURE__ */ jsxs4("label", { className: "mn-field-label", children: [
         /* @__PURE__ */ jsxs4("span", { children: [
@@ -42145,6 +42172,56 @@ var MERCURY_NOTES_CSS = `
 .mn-remote-fields { display: flex; flex-direction: column; gap: 8px; }
 .mn-field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .mn-field-label .mn-input { width: 100%; }
+select.mn-input option {
+  background: var(--popover, var(--card, #111626));
+  color: var(--foreground, var(--ui-text-primary, #eef2ff));
+}
+.mn-custom-select { position: relative; }
+.mn-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.mn-select-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--popover, var(--card, #101628));
+  border: 1px solid var(--border, rgba(160, 185, 240, 0.24));
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mn-select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--foreground, var(--ui-text-primary, #eef2ff));
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.mn-select-option:hover {
+  background: color-mix(in srgb, var(--primary, var(--ui-accent, #5b8cff)) 18%, transparent);
+}
+.mn-select-option.mn-active {
+  background: color-mix(in srgb, var(--primary, var(--ui-accent, #5b8cff)) 24%, transparent);
+  font-weight: 600;
+}
 
 /* Comments Drawer */
 .mn-doc-body-row {

@@ -249,6 +249,14 @@ export function ShareLinkModal({
   );
 }
 
+const AUTH_OPTIONS: { value: ExternalAuthType; label: string }[] = [
+  { value: 'auto', label: 'Auto (API Key if provided, else Session Login)' },
+  { value: 'bearer', label: 'API Key / Bearer Token' },
+  { value: 'session', label: 'Session Login (Username + Password)' },
+  { value: 'basic', label: 'HTTP Basic Auth (Username + Password)' },
+  { value: 'none', label: 'None (Trusted Private Network / Tunnel)' },
+];
+
 export function StorageSettingsModal({
   api,
   onClose,
@@ -268,6 +276,7 @@ export function StorageSettingsModal({
   const [remotePassword, setRemotePassword] = useState('');
   const [remoteApiKey, setRemoteApiKey] = useState('');
   const [busy, setBusy] = useState(true);
+  const [authMenuOpen, setAuthMenuOpen] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testOk, setTestOk] = useState('');
   const [err, setErr] = useState('');
@@ -405,20 +414,41 @@ export function StorageSettingsModal({
                 />
               </label>
 
-              <label className="mn-field-label">
+              <div className="mn-field-label">
                 <span>Authentication Method</span>
-                <select
-                  className="mn-input"
-                  value={authType}
-                  onChange={e => setAuthType(e.target.value as ExternalAuthType)}
-                >
-                  <option value="auto">Auto (API Key if provided, else Session Login)</option>
-                  <option value="bearer">API Key / Bearer Token</option>
-                  <option value="session">Session Login (Username + Password)</option>
-                  <option value="basic">HTTP Basic Auth (Username + Password)</option>
-                  <option value="none">None (Trusted Private Network / Tunnel)</option>
-                </select>
-              </label>
+                <div className="mn-custom-select">
+                  <button
+                    type="button"
+                    className="mn-input mn-select-trigger"
+                    aria-haspopup="listbox"
+                    aria-expanded={authMenuOpen}
+                    onClick={() => setAuthMenuOpen(o => !o)}
+                  >
+                    <span>{AUTH_OPTIONS.find(o => o.value === authType)?.label}</span>
+                    <span className="mn-picker-caret">{authMenuOpen ? '▴' : '▾'}</span>
+                  </button>
+                  {authMenuOpen && (
+                    <div className="mn-select-popover" role="listbox">
+                      {AUTH_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="option"
+                          aria-selected={opt.value === authType}
+                          className={`mn-select-option${opt.value === authType ? ' mn-active' : ''}`}
+                          onClick={() => {
+                            setAuthType(opt.value);
+                            setAuthMenuOpen(false);
+                          }}
+                        >
+                          <span>{opt.label}</span>
+                          {opt.value === authType && <span>✓</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
 
               {showApiKey && (
                 <label className="mn-field-label">

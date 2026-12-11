@@ -1052,6 +1052,56 @@ export const MERCURY_NOTES_CSS = `
 .mn-remote-fields { display: flex; flex-direction: column; gap: 8px; }
 .mn-field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .mn-field-label .mn-input { width: 100%; }
+select.mn-input option {
+  background: var(--popover, var(--card, #111626));
+  color: var(--foreground, var(--ui-text-primary, #eef2ff));
+}
+.mn-custom-select { position: relative; }
+.mn-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.mn-select-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--popover, var(--card, #101628));
+  border: 1px solid var(--border, rgba(160, 185, 240, 0.24));
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mn-select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--foreground, var(--ui-text-primary, #eef2ff));
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.mn-select-option:hover {
+  background: color-mix(in srgb, var(--primary, var(--ui-accent, #5b8cff)) 18%, transparent);
+}
+.mn-select-option.mn-active {
+  background: color-mix(in srgb, var(--primary, var(--ui-accent, #5b8cff)) 24%, transparent);
+  font-weight: 600;
+}
 
 /* Comments Drawer */
 .mn-doc-body-row {
