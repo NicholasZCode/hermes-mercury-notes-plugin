@@ -1,0 +1,41 @@
+# Mercury Notes — Hermes Agent Plugin
+
+A OneNote-style rich notes workspace for **Hermes Desktop** (full-page view on the left rail + dockable side pane beside chat) paired with 7 native **Hermes agent tools** (`mercury_notes_*`) so your agent can read, search, create, and rich-edit your notes directly.
+
+Works **out of the box with zero setup** using a private local SQLite database on your machine — or connect it to a self-hosted Mercury server anytime from the in-app **`⚙` Storage Settings** menu.
+
+## Features
+
+- **Full Page + Dockable Side Pane:** Write long-form notes in full screen (`Mercury Notes` in the left rail) or dock the same note beside your chat in the right-hand Explorer pane.
+- **Rich TipTap + Yjs Editor:** Headings, font sizes, text colors, multicolor highlights, bold/italic/underline/strikethrough, inline code & code blocks, bullet/numbered/checklist lists, collapsible toggles, outline header folding, tables, inline image/file attachments, Undo/Redo, and Find & Replace (`Ctrl+F`).
+- **OneNote-Style Organization:** Notebooks, nested folders with 6 folder colors, pages, tags, `PINNED`, `RECENT` (with resizable height), drag-and-drop reordering & moving, right-click / `···` row menus (`F2` rename, duplicate, move, export), and Trash with one-click Restore.
+- **Flexible Storage (`⚙` Settings):**
+  - **Local SQLite (default):** Zero configuration. Stored privately under `$HERMES_HOME/data/mercury-notes/`.
+  - **Remote Mercury Server (optional):** Sync with a self-hosted Mercury instance (configured in the `⚙` modal or via `MERCURY_NOTES_URL` / `MERCURY_NOTES_USERNAME` / `MERCURY_NOTES_PASSWORD` in `.env`).
+- **Export, Print & Focus:** Export any page, folder, or notebook as Markdown or a structured `.zip` backup; clean Print / Save as PDF layout; distraction-free Focus mode; Page Comments drawer.
+- **Hermes Agent Tools:** `mercury_notes_tree`, `mercury_notes_search`, `mercury_notes_read`, `mercury_notes_create`, `mercury_notes_edit`, `mercury_notes_update_meta`, `mercury_notes_share`.
+
+## Install
+
+### Option 1 — Hermes Desktop (GUI)
+1. Open **Hermes Market → Plugins → Install from URL**.
+2. Paste this repository's GitHub URL and install.
+3. Toggle **Mercury Notes** on in **Hermes Market → Plugins** (and reload desktop plugins via `Ctrl+K` → **Reload desktop plugins** if needed).
+
+### Option 2 — Hermes CLI
+```bash
+hermes plugins install https://github.com/NicholasZCode/hermes-mercury-notes-plugin
+hermes plugins enable mercury-notes
+```
+Then enable **Mercury Notes** in Hermes Desktop (**Hermes Market → Plugins**) and run `Ctrl+K` → **Reload desktop plugins**.
+
+## Updating
+Run `hermes plugins update` (or **Hermes Market → Plugins → Check for updates → Update all**), then `Ctrl+K` → **Reload desktop plugins**.
+
+## Development
+```bash
+npm install
+npm run check
+python3 tests/test_mercury_client.py -v
+python3 tests/test_local_sqlite.py -v
+```
