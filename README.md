@@ -1,5 +1,7 @@
 # Mercury Notes — Hermes Agent Plugin
 
+![Mercury Notes](assets/catalog-banner.jpg)
+
 A OneNote-style rich notes workspace for **Hermes Desktop** (full-page view on the left rail + dockable side pane beside chat) paired with 7 native **Hermes agent tools** (`mercury_notes_*`) so your agent can read, search, create, and rich-edit your notes directly.
 
 Works **out of the box with zero setup** using a private local SQLite database on your machine — or connect it to a self-hosted Mercury server anytime from the in-app **`⚙` Storage Settings** menu.
