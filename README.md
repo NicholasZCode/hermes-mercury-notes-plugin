@@ -17,20 +17,28 @@ Works **out of the box with zero setup** using a private local SQLite database o
 
 ## Install
 
-### Option 1 — Hermes Desktop (GUI)
+### Option 1 — Hermes Desktop (Recommended)
 1. Open **Hermes Market → Plugins → Install from URL**.
-2. Paste this repository's GitHub URL and install.
-3. Toggle **Mercury Notes** on in **Hermes Market → Plugins** (and reload desktop plugins via `Ctrl+K` → **Reload desktop plugins** if needed).
+2. Paste this repository URL:
+   ```text
+   https://github.com/NicholasZCode/hermes-mercury-notes-plugin
+   ```
+3. Toggle **Mercury Notes** **ON** in **Hermes Market → Plugins**.
+4. Press **Ctrl+K** (or **⌘K** on macOS) and run **Reload desktop plugins**.
+5. Open **Mercury Notes** from the left rail (or the right-hand Explorer pane beside chat) — a starter **Personal → Getting Started → Welcome to Mercury Notes** page will be ready immediately.
 
 ### Option 2 — Hermes CLI
 ```bash
 hermes plugins install https://github.com/NicholasZCode/hermes-mercury-notes-plugin
 hermes plugins enable mercury-notes
 ```
-Then enable **Mercury Notes** in Hermes Desktop (**Hermes Market → Plugins**) and run `Ctrl+K` → **Reload desktop plugins**.
+Then toggle **Mercury Notes** **ON** in Hermes Desktop (**Hermes Market → Plugins**) and press **Ctrl+K** (or **⌘K**) → **Reload desktop plugins**.
+
+> **Note:** If you see a `404 plugin not found` error on first launch, run `hermes gateway restart` in your terminal once so the new Python backend loads, then click **Retry Connection**.
 
 ## Updating
-Run `hermes plugins update` (or **Hermes Market → Plugins → Check for updates → Update all**), then `Ctrl+K` → **Reload desktop plugins**.
+1. Run **Hermes Market → Plugins → Check for updates → Update all** (or `hermes plugins update` in your terminal).
+2. Press **Ctrl+K** (or **⌘K**) → **Reload desktop plugins**.
 
 ## Development
 ```bash
