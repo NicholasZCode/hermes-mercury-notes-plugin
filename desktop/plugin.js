@@ -1873,7 +1873,7 @@ var ContentMatch = class _ContentMatch {
     return this.next.length;
   }
   /**
-  Get the _n_​th outgoing edge from this node in the finite
+  Get the _n_th outgoing edge from this node in the finite
   automaton that describes the content expression.
   */
   edge(n) {

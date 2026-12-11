@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "build:codec": "esbuild src/yjs-codec.ts --bundle --format=esm --platform=node --target=node20 --legal-comments=none --outfile=runtime/yjs-codec.mjs",
     "build:desktop": "esbuild src/plugin.tsx --bundle --format=esm --platform=browser --target=es2022 --jsx=automatic --external:@hermes/plugin-sdk --external:react --external:react/jsx-runtime --legal-comments=none --outfile=desktop/plugin.js",
-    "build": "npm run build:codec && npm run build:desktop",
+    "build": "npm run build:codec && npm run build:desktop && node scripts/strip-invisible-comments.mjs",
     "test:node": "node --test tests/test_yjs_codec.mjs tests/test_desktop_bundle.mjs",
     "check": "npm run typecheck && npm run build && npm run test:node"
   },
